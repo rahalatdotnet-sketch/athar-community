@@ -240,6 +240,7 @@ const ATHAR_SUPABASE_URL = "https://oonjnydwrcuyuufpzfol.supabase.co";
 const ATHAR_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_Q8H1AToeWgZnApFe4e8sdQ_vH2_weWx";
 const atharSupabase = window.supabase.createClient(ATHAR_SUPABASE_URL, ATHAR_SUPABASE_PUBLISHABLE_KEY);
 let atharCurrentSession = null;
+let atharPendingFactorId = null;
 function notify(message){const t=document.getElementById('toast');t.textContent=message;t.classList.add('show');clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>t.classList.remove('show'),2800)}
 
 function setAtharAuthStatus(message, isError=false){
@@ -298,12 +299,70 @@ async function handleAtharPasswordReset(){
 function renderAtharSignedIn(user){
   const main=document.getElementById('appMain');
   if(!main)return;
-  const safeEmail=document.createElement('p');
-  safeEmail.className='muted small';
-  safeEmail.textContent=user?.email||'تم تسجيل الدخول';
-  main.innerHTML=`<div class="page-view">${pageHeader('مرحباً بك في مجتمع أثر','تم تسجيل الدخول إلى حسابك بنجاح.') }<section class="card"><h3 class="section-title">حسابك</h3><p id="atharUserEmail" class="muted small"></p><p class="small muted">سيتم تجهيز إعداد المصادقة الثنائية وإدارة الصلاحيات في الخطوة التالية.</p><button class="btn" type="button" onclick="handleAtharSignOut()">تسجيل الخروج</button></section></div>`;
+  main.innerHTML=`<div class="page-view">${pageHeader('مرحباً بك في مجتمع أثر','تم تسجيل الدخول إلى حسابك بنجاح.') }<section class="card"><h3 class="section-title">حسابك</h3><p id="atharUserEmail" class="muted small"></p><div id="atharMfaPanel" class="mfa-panel"><p class="small muted">جارٍ فحص إعداد المصادقة الثنائية...</p></div><button class="btn" type="button" onclick="handleAtharSignOut()">تسجيل الخروج</button></section></div>`;
   const emailNode=document.getElementById('atharUserEmail');
   if(emailNode)emailNode.textContent=user?.email||'';
+  loadAtharMfaSettings();
+}
+async function loadAtharMfaSettings(){
+  const panel=document.getElementById('atharMfaPanel'); if(!panel)return;
+  try{
+    const {data,error}=await atharSupabase.auth.mfa.listFactors();
+    if(error)throw error;
+    const factors=data?.totp||[];
+    const verified=factors.find(f=>f.status==='verified');
+    const pending=factors.find(f=>f.status==='unverified');
+    if(verified){
+      const {data:aal,error:aalError}=await atharSupabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      if(aalError)throw aalError;
+      panel.innerHTML=`<div style="border:1px solid #247d69;background:#0b2b2a;border-radius:12px;padding:13px;margin:12px 0"><strong style="color:#74e0bb">✓ المصادقة الثنائية مسجلة</strong><p class="small muted">تم تسجيل تطبيق المصادقة لهذا الحساب. مستوى الجلسة الحالي: ${aal?.currentLevel||'غير محدد'}.</p></div>`;
+      return;
+    }
+    if(pending){
+      panel.innerHTML=`<div style="border:1px solid #8a7041;background:#2c271b;border-radius:12px;padding:13px;margin:12px 0"><strong>يوجد إعداد MFA غير مكتمل</strong><p class="small muted">لأسباب أمنية، ابدأ إعداداً جديداً لإظهار رمز QR جديد. سيُلغى العامل غير المكتمل فقط.</p><button class="btn primary" type="button" onclick="restartAtharMfaEnrollment('${pending.id}')">إعادة بدء إعداد المصادقة</button></div>`;
+      return;
+    }
+    panel.innerHTML=`<div style="border:1px solid var(--line);border-radius:12px;padding:13px;margin:12px 0"><h4 style="margin:0 0 6px">حماية الحساب بالمصادقة الثنائية</h4><p class="small muted">اربط Google Authenticator بحسابك. ستحتاج إلى رمز متجدد عند تسجيل الدخول من جهاز جديد أو عند طلب مستوى حماية أعلى.</p><button class="btn primary" type="button" onclick="beginAtharMfaEnrollment()">إعداد Google Authenticator</button></div>`;
+  }catch(error){panel.innerHTML=`<p class="small" style="color:#ffaaaa">تعذر فحص MFA: ${escapeAtharText(error?.message||'خطأ غير معروف')}</p>`}
+}
+function escapeAtharText(value){return String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function beginAtharMfaEnrollment(){
+  const panel=document.getElementById('atharMfaPanel'); if(!panel)return;
+  panel.innerHTML='<p class="small muted">جارٍ إنشاء إعداد المصادقة...</p>';
+  try{
+    const {data,error}=await atharSupabase.auth.mfa.enroll({factorType:'totp',friendlyName:'ATHAR COMMUNITY - Google Authenticator'});
+    if(error)throw error;
+    atharPendingFactorId=data.id;
+    const qr=data?.totp?.qr_code||'';
+    const secret=data?.totp?.secret||'';
+    panel.innerHTML=`<div style="border:1px solid #2b7181;border-radius:13px;padding:14px;margin:12px 0"><h4 style="margin:0 0 7px">امسح رمز QR باستخدام Google Authenticator</h4><p class="small muted">افتح التطبيق، اضغط (+)، ثم اختر مسح رمز QR.</p>${qr?`<div style="background:#fff;border-radius:10px;padding:10px;width:max-content;max-width:100%;margin:12px auto"><img alt="رمز إعداد Google Authenticator" src="${qr}" style="display:block;width:190px;height:190px;max-width:100%"></div>`:''}<p class="small muted">إذا تعذر المسح، أدخل المفتاح التالي يدوياً في التطبيق:</p><code dir="ltr" style="display:block;overflow-wrap:anywhere;background:#071a28;padding:10px;border-radius:8px;color:#8eeaf1;user-select:all">${escapeAtharText(secret)}</code><label for="atharEnrollCode" style="display:block;margin-top:13px">أدخل الرمز المكوّن من 6 أرقام من التطبيق</label><input id="atharEnrollCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" style="width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#071a28;color:white;margin:7px 0 12px"><button class="btn primary" style="width:100%" type="button" onclick="verifyAtharMfaEnrollment()">تأكيد وتفعيل المصادقة الثنائية</button><p class="small muted" style="margin-bottom:0">لا تشارك رمز QR أو المفتاح السري أو رموز التحقق مع أي شخص.</p></div>`;
+  }catch(error){panel.innerHTML=`<p class="small" style="color:#ffaaaa">تعذر بدء الإعداد: ${escapeAtharText(error?.message||'خطأ غير معروف')}</p><button class="btn" onclick="loadAtharMfaSettings()">إعادة المحاولة</button>`}
+}
+async function verifyAtharMfaEnrollment(){
+  const code=document.getElementById('atharEnrollCode')?.value.trim();
+  if(!/^\d{6}$/.test(code||'')){notify('أدخل الرمز الصحيح المكوّن من 6 أرقام');return}
+  if(!atharPendingFactorId){notify('انتهت جلسة الإعداد. ابدأ إعداد المصادقة من جديد.');return}
+  try{
+    const {data:challenge,error:challengeError}=await atharSupabase.auth.mfa.challenge({factorId:atharPendingFactorId});
+    if(challengeError)throw challengeError;
+    const {error}=await atharSupabase.auth.mfa.verify({factorId:atharPendingFactorId,challengeId:challenge.id,code});
+    if(error)throw error;
+    atharPendingFactorId=null;
+    const {data:aal,error:aalError}=await atharSupabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if(aalError)throw aalError;
+    notify(aal?.currentLevel==='aal2'?'تم تفعيل المصادقة الثنائية بنجاح. مستوى الجلسة AAL2.':'تم تسجيل تطبيق المصادقة بنجاح.');
+    const {data:userData,error:userError}=await atharSupabase.auth.getUser();
+    if(userError)throw userError;
+    renderAtharSignedIn(userData.user);
+  }catch(error){notify('تعذر التحقق: '+(error?.message||'تأكد من الرمز وحاول مرة أخرى.'))}
+}
+async function restartAtharMfaEnrollment(factorId){
+  if(!confirm('سيتم حذف إعداد المصادقة غير المكتمل فقط ثم إنشاء رمز جديد. هل تريد المتابعة؟'))return;
+  try{
+    const {error}=await atharSupabase.auth.mfa.unenroll({factorId});
+    if(error)throw error;
+    await beginAtharMfaEnrollment();
+  }catch(error){notify('تعذر إعادة بدء الإعداد: '+(error?.message||'خطأ غير معروف'))}
 }
 async function handleAtharSignOut(){
   const {error}=await atharSupabase.auth.signOut();
