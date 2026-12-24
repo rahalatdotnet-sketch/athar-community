@@ -195,6 +195,12 @@ header:hover{border-color:#2d7182;box-shadow:0 12px 36px rgba(0,0,0,.18),0 0 24p
 }
 
 </style>
+
+<style id="athar-community-features">
+.feature-form{display:grid;gap:10px;margin:12px 0}.feature-form input,.feature-form textarea,.feature-form select{width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;background:#071a28;color:var(--text);font:inherit}.feature-form textarea{min-height:90px;resize:vertical}
+.feature-list{display:grid;gap:10px}.feature-item{border:1px solid var(--line);border-radius:13px;padding:13px;background:#0b2030}.feature-item p{white-space:pre-wrap;overflow-wrap:anywhere}.feature-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.feature-row>*{min-width:0}.feature-grow{flex:1}.feature-muted{color:var(--muted);font-size:12px}.feature-button{border:1px solid var(--line);border-radius:9px;background:#102b3e;color:var(--text);padding:8px 11px;cursor:pointer}.feature-button.primary{background:#1596b0;color:#04202a;border:0;font-weight:bold}.feature-button:disabled{opacity:.5;cursor:not-allowed}.feature-chat{height:360px;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:12px;background:#071a28;border:1px solid var(--line);border-radius:12px}.feature-bubble{max-width:85%;padding:9px 12px;border-radius:12px;background:#17384b;align-self:flex-start;overflow-wrap:anywhere}.feature-bubble.mine{background:#125568;align-self:flex-end}.feature-empty{padding:22px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:12px}
+</style>
+
 </head>
 <body>
 <div class="layout">
@@ -230,7 +236,7 @@ header:hover{border-color:#2d7182;box-shadow:0 12px 36px rgba(0,0,0,.18),0 0 24p
   </section>
   <section class="card reveal-on-scroll"><h3 class="section-title">عن المجتمع</h3><p class="small muted">ATHAR COMMUNITY منصة عربية للتواصل المهني وتبادل المعرفة وعرض الخدمات واكتشاف فرص التعاون.</p><span class="tag">بإشراف مكتب ATHAR</span></section>
 </div>
-<div class="footer">© 2026 ATHAR COMMUNITY · جميع الحقوق محفوظة · نسخة ATHAR COMMUNITY التجريبية</div>
+<div class="footer">© 2026 ATHAR COMMUNITY · جميع الحقوق محفوظة · النسخة التجريبية الثالثة V3</div>
 </div>
 <a class="whatsapp-fab" href="https://wa.me/201032741646?text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D9%8B%20%D9%85%D9%83%D8%AA%D8%A8%20%D8%A3%D8%AB%D8%B1%D8%8C%20%D8%A3%D9%88%D8%AF%20%D8%A7%D9%84%D8%A7%D8%B3%D8%AA%D9%81%D8%B3%D8%A7%D8%B1%20%D8%B9%D9%86%20%D8%AE%D8%AF%D9%85%D8%A7%D8%AA%D9%83%D9%85." target="_blank" rel="noopener noreferrer" aria-label="تواصل مع مكتب أثر عبر واتساب"><span class="wa-icon">◉</span><span>تواصل مع أثر</span></a>
 <div class="toast" id="toast"></div>
@@ -241,7 +247,6 @@ const ATHAR_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_Q8H1AToeWgZnApFe4e8sdQ_vH
 const ATHAR_SITE_URL = "https://rahalatdotnet-sketch.github.io/athar-community/";
 const atharSupabase = window.supabase.createClient(ATHAR_SUPABASE_URL, ATHAR_SUPABASE_PUBLISHABLE_KEY);
 let atharCurrentSession = null;
-let atharRecoveryMode = false;
 let atharPendingFactorId = null;
 function notify(message){const t=document.getElementById('toast');t.textContent=message;t.classList.add('show');clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>t.classList.remove('show'),2800)}
 
@@ -299,30 +304,17 @@ async function handleAtharPasswordReset(){
   }catch(error){notify(error?.message||'تعذّر إرسال رسالة الاستعادة.')}
 }
 function renderAtharPasswordRecovery(){
-  const main=document.getElementById('appMain');
-  if(!main)return;
-  main.innerHTML=`<div class="page-view">${pageHeader('تعيين كلمة مرور جديدة','أدخل كلمة مرور جديدة لحسابك في مجتمع أثر.')}<section class="auth-wrap"><form onsubmit="handleAtharUpdatePassword(event)"><label for="newAtharPassword">كلمة المرور الجديدة</label><input id="newAtharPassword" type="password" minlength="8" autocomplete="new-password" required placeholder="8 أحرف على الأقل"><label for="confirmAtharPassword">تأكيد كلمة المرور</label><input id="confirmAtharPassword" type="password" minlength="8" autocomplete="new-password" required placeholder="أعد كتابة كلمة المرور"><button class="btn primary" style="width:100%" type="submit">حفظ كلمة المرور</button></form><div id="atharRecoveryStatus" class="small muted" style="margin-top:12px" role="status"></div></section></div>`;
+ const main=document.getElementById('appMain');if(!main)return;
+ main.innerHTML=`<div class="page-view">${pageHeader('تعيين كلمة مرور جديدة','أدخل كلمة مرور جديدة لحسابك في مجتمع أثر.')}<section class="auth-wrap"><form onsubmit="handleAtharUpdatePassword(event)"><label for="newAtharPassword">كلمة المرور الجديدة</label><input id="newAtharPassword" type="password" minlength="8" autocomplete="new-password" required placeholder="8 أحرف على الأقل"><label for="confirmAtharPassword">تأكيد كلمة المرور</label><input id="confirmAtharPassword" type="password" minlength="8" autocomplete="new-password" required placeholder="أعد كتابة كلمة المرور"><button class="btn primary" style="width:100%" type="submit">حفظ كلمة المرور</button></form><div id="atharRecoveryStatus" class="small muted" style="margin-top:12px" role="status"></div></section></div>`;
 }
 async function handleAtharUpdatePassword(event){
-  event.preventDefault();
-  const password=document.getElementById('newAtharPassword')?.value||'';
-  const confirm=document.getElementById('confirmAtharPassword')?.value||'';
-  const status=document.getElementById('atharRecoveryStatus');
-  if(password.length<8){if(status)status.textContent='استخدم 8 أحرف على الأقل.';return}
-  if(password!==confirm){if(status)status.textContent='كلمتا المرور غير متطابقتين.';return}
-  const submit=event.currentTarget.querySelector('button[type="submit"]');
-  if(submit){submit.disabled=true;submit.textContent='جارٍ الحفظ...'}
-  try{
-    const {error}=await atharSupabase.auth.updateUser({password});
-    if(error)throw error;
-    atharRecoveryMode=false;
-    if(status)status.textContent='تم تحديث كلمة المرور. يمكنك الآن الدخول إلى حسابك.';
-    notify('تم تحديث كلمة المرور بنجاح');
-    setTimeout(()=>openAuth(),1200);
-  }catch(error){
-    if(status)status.textContent='تعذر تحديث كلمة المرور: '+(error?.message||'خطأ غير معروف');
-    if(submit){submit.disabled=false;submit.textContent='حفظ كلمة المرور'}
-  }
+ event.preventDefault();
+ const password=document.getElementById('newAtharPassword')?.value||'',confirm=document.getElementById('confirmAtharPassword')?.value||'',status=document.getElementById('atharRecoveryStatus');
+ if(password.length<8){if(status)status.textContent='استخدم 8 أحرف على الأقل.';return}
+ if(password!==confirm){if(status)status.textContent='كلمتا المرور غير متطابقتين.';return}
+ const submit=event.currentTarget.querySelector('button[type="submit"]');if(submit){submit.disabled=true;submit.textContent='جارٍ الحفظ...'}
+ try{const {error}=await atharSupabase.auth.updateUser({password});if(error)throw error;if(status)status.textContent='تم تحديث كلمة المرور. يمكنك الآن الدخول إلى حسابك.';notify('تم تحديث كلمة المرور بنجاح');setTimeout(()=>openAuth(),1200)}
+ catch(error){if(status)status.textContent='تعذر تحديث كلمة المرور: '+(error?.message||'خطأ غير معروف');if(submit){submit.disabled=false;submit.textContent='حفظ كلمة المرور'}}
 }
 
 function renderAtharSignedIn(user){
@@ -491,37 +483,68 @@ function renderAI(){return `<div class="page-view">${pageHeader('ATHAR AI STUDIO
 function renderAuth(){return `<div class="page-view">${pageHeader('تسجيل الدخول إلى مجتمع أثر','ادخل إلى حسابك لمتابعة مجتمعك وخدماتك وفرصك.')}<section class="auth-wrap"><div style="text-align:center;margin-bottom:16px"><div class="mark" style="margin:auto">أ</div><h2 style="margin:10px 0 2px">مرحباً بعودتك</h2><p class="small muted">سجّل الدخول بأمان إلى ATHAR COMMUNITY</p></div><form onsubmit="handleAtharLogin(event)"><label for="loginEmail">البريد الإلكتروني</label><input id="loginEmail" type="email" autocomplete="username" required placeholder="name@example.com"><label for="loginPassword">كلمة المرور</label><input id="loginPassword" type="password" autocomplete="current-password" required minlength="8" placeholder="أدخل كلمة المرور"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin:4px 0 14px"><button type="button" class="iconbtn" onclick="handleAtharPasswordReset()">نسيت كلمة المرور؟</button><span class="small muted">حماية الحساب مفعّلة عند الربط</span></div><button class="btn primary" style="width:100%" type="submit">تسجيل الدخول</button></form><div id="atharAuthStatus" role="status" aria-live="polite" style="display:none;margin-top:12px;padding:10px 12px;border:1px solid #2b7181;border-radius:10px;background:#0b2636;color:#eaf7fb;font-size:12px;white-space:pre-wrap"></div><p class="small muted" style="text-align:center;margin:15px 0 0">التسجيل متاح بالدعوة فقط من إدارة ATHAR.</p><div class="small muted" style="text-align:center;margin-top:14px">🛡️ تتم المصادقة عبر Supabase Auth ولا تُحفظ كلمة المرور في ملف الموقع.</div></section></div>`}
 function openAuth(){document.querySelectorAll('.nav button').forEach(b=>b.classList.remove('active'));document.getElementById('appMain').innerHTML=renderAuth()}
 
-function renderGeneric(name){const info={ 'المجتمع':['مساحة المجتمع','منشورات الأعضاء والنقاشات ومشاركة الخبرات.'],'التخصصات':['دليل التخصصات','اكتشف المجالات المهنية والخبرات المتاحة داخل مجتمع أثر.'],'الفرص والمشروعات':['الفرص والمشروعات','تابع فرص التعاون والمشروعات وطلبات الشراكة.'],'الأعضاء':['دليل الأعضاء','ابحث عن أصحاب المهارات وتعرّف على ملفاتهم المهنية.'],'المجموعات':['مجموعات العمل','مساحات متخصصة لتنظيم فرق العمل والتعاون بين الأعضاء.'],'الرسائل':['الرسائل','مركز المراسلات الخاصة بين أعضاء المجتمع.']}[name]||['مرحباً بك','هذه المساحة قيد التجهيز.'];return `<div class="page-view">${pageHeader(info[0],info[1])}<section class="card"><h3 class="section-title">${info[0]}</h3><p class="muted small">سيتم تفعيل البيانات والتفاعلات بعد ربط الحسابات وقاعدة البيانات والصلاحيات.</p></section></div>`}
+function renderGeneric(name){
+ const info={'التخصصات':['دليل التخصصات','اكتشف المجالات المهنية والخبرات المتاحة داخل مجتمع أثر.'],'الفرص والمشروعات':['الفرص والمشروعات','تابع فرص التعاون والمشروعات وطلبات الشراكة.']}[name];
+ if(name==='المجتمع')return renderPosts();
+ if(name==='الأعضاء')return renderMembers();
+ if(name==='المجموعات')return renderGroups();
+ if(name==='الرسائل')return renderMessages();
+ return `<div class="page-view">${pageHeader(info?.[0]||name,info?.[1]||'مساحة مجتمع أثر')}<section class="card"><p class="muted small">هذا القسم سيتم ربطه في مرحلة الخدمات والفرص.</p></section></div>`;
+}
 let selectedAITool='كتابة المحتوى';
 function chooseAITool(el,name){selectedAITool=name;document.querySelectorAll('#aiTools button').forEach(b=>b.classList.remove('selected'));el.classList.add('selected')}
 async function invokeAtharAI(){const prompt=document.getElementById('aiPrompt')?.value.trim();const out=document.getElementById('aiOutput');if(!prompt){notify('اكتب المهمة أولاً');return}if(!window.ATHAR_AI_ENDPOINT){out.textContent='لم يتم ربط محرك الذكاء الاصطناعي بعد. الواجهة جاهزة، لكن يلزم إعداد خادم وسيط آمن ومفتاح API على الخادم قبل إرسال الطلبات.';notify('اتصال AI بانتظار إعداد الخادم الآمن');return}out.textContent='جارٍ إرسال الطلب...';try{const r=await fetch(window.ATHAR_AI_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({task:selectedAITool,prompt})});if(!r.ok)throw new Error('تعذر تنفيذ الطلب');const data=await r.json();out.textContent=data.output||data.text||'لم تصل نتيجة قابلة للعرض.'}catch(e){out.textContent='تعذر الاتصال بالمساعد حالياً. تحقق من إعداد الخادم.';notify('تعذر الاتصال بمحرك AI')}}
+let atharActiveConversation=null,atharActiveGroup=null,atharMessageChannel=null;
+function requireCommunityUser(){if(!atharCurrentSession?.user){openAuth();notify('سجّل الدخول أولاً');return false}return true}
+function renderPosts(){return `<div class="page-view">${pageHeader('المجتمع','شارك أفكارك وتابع منشورات أعضاء أثر.')}<section class="card"><form class="feature-form" onsubmit="createCommunityPost(event)"><textarea id="communityPostText" maxlength="5000" required placeholder="ماذا تريد أن تشارك مع المجتمع؟"></textarea><div class="feature-row"><span class="feature-muted">حتى 5000 حرف</span><button class="feature-button primary" type="submit">نشر المنشور</button></div></form></section><section id="communityPosts" class="feature-list" style="margin-top:13px"><div class="feature-empty">جارٍ تحميل المنشورات...</div></section></div>`}
+async function loadCommunityPosts(){
+ const box=document.getElementById('communityPosts');if(!box)return;
+ const {data,error}=await atharSupabase.from('community_posts').select('id,author_id,content,created_at').order('created_at',{ascending:false}).limit(50);
+ if(error){box.innerHTML=`<div class="feature-empty">تعذر تحميل المنشورات: ${escapeAtharText(error.message)}</div>`;return}
+ const ids=[...new Set((data||[]).map(x=>x.author_id))];
+ let names={};if(ids.length){const p=await atharSupabase.from('community_public_profiles').select('user_id,display_name').in('user_id',ids);(p.data||[]).forEach(x=>names[x.user_id]=x.display_name)}
+ box.innerHTML=data?.length?data.map(p=>`<article class="feature-item"><div class="feature-row"><strong>${escapeAtharText(names[p.author_id]||'عضو أثر')}</strong><span class="feature-muted">${new Date(p.created_at).toLocaleString('ar-EG')}</span></div><p>${escapeAtharText(p.content)}</p><div class="feature-row"><button class="feature-button" onclick="showPostComments('${p.id}')">التعليقات</button>${p.author_id===atharCurrentSession.user.id?`<button class="feature-button" onclick="deleteCommunityPost('${p.id}')">حذف</button>`:''}</div><div id="comments-${p.id}"></div></article>`).join(''):'<div class="feature-empty">لا توجد منشورات بعد. كن أول من يشارك!</div>';
+}
+async function createCommunityPost(e){e.preventDefault();if(!requireCommunityUser())return;const field=document.getElementById('communityPostText');const content=field.value.trim();if(!content)return;const {error}=await atharSupabase.from('community_posts').insert({author_id:atharCurrentSession.user.id,content});if(error){notify('تعذر النشر: '+error.message);return}field.value='';notify('تم نشر منشورك');loadCommunityPosts()}
+async function deleteCommunityPost(id){if(!confirm('هل تريد حذف المنشور؟'))return;const {error}=await atharSupabase.from('community_posts').delete().eq('id',id);if(error)notify('تعذر الحذف: '+error.message);else loadCommunityPosts()}
+async function showPostComments(id){const box=document.getElementById('comments-'+id);if(!box)return;box.innerHTML='<div class="feature-muted">جارٍ تحميل التعليقات...</div>';const {data,error}=await atharSupabase.from('community_comments').select('id,author_id,content,created_at').eq('post_id',id).order('created_at');if(error){box.textContent=error.message;return}let html=(data||[]).map(c=>`<div class="feature-item" style="margin-top:7px"><strong class="small">${c.author_id===atharCurrentSession.user.id?'أنت':'عضو أثر'}</strong><p class="small">${escapeAtharText(c.content)}</p></div>`).join('');box.innerHTML=html+`<form class="feature-form" onsubmit="addPostComment(event,'${id}')"><input id="comment-${id}" maxlength="2000" required placeholder="اكتب تعليقاً..."><button class="feature-button primary" type="submit">إرسال التعليق</button></form>`}
+async function addPostComment(e,id){e.preventDefault();const f=document.getElementById('comment-'+id);const content=f.value.trim();if(!content)return;const {error}=await atharSupabase.from('community_comments').insert({post_id:id,author_id:atharCurrentSession.user.id,content});if(error){notify('تعذر إرسال التعليق: '+error.message);return}showPostComments(id)}
+function renderMembers(){return `<div class="page-view">${pageHeader('أعضاء المجتمع','تعرّف على أعضاء أثر وابدأ محادثة خاصة معهم.')}<section class="card"><form class="feature-form" onsubmit="saveCommunityProfile(event)"><h3 class="section-title">ملفك العام</h3><input id="publicDisplayName" maxlength="80" placeholder="الاسم الذي يظهر للأعضاء" required><input id="publicSpecialty" maxlength="100" placeholder="تخصصك"><textarea id="publicBio" maxlength="500" placeholder="نبذة مختصرة عنك"></textarea><button class="feature-button primary" type="submit">حفظ الملف الشخصي</button></form></section><section id="communityMembers" class="feature-list" style="margin-top:13px"><div class="feature-empty">جارٍ تحميل الأعضاء...</div></section></div>`}
+async function loadCommunityMembers(){const box=document.getElementById('communityMembers');if(!box)return;const {data,error}=await atharSupabase.from('community_public_profiles').select('user_id,display_name,bio,specialty').order('display_name').limit(100);if(error){box.innerHTML=`<div class="feature-empty">تعذر تحميل الأعضاء: ${escapeAtharText(error.message)}</div>`;return}const own=data?.find(x=>x.user_id===atharCurrentSession.user.id);if(own){document.getElementById('publicDisplayName').value=own.display_name||'';document.getElementById('publicSpecialty').value=own.specialty||'';document.getElementById('publicBio').value=own.bio||''}box.innerHTML=data?.length?data.map(m=>`<article class="feature-item"><div class="feature-row"><strong>${escapeAtharText(m.display_name)}</strong><span class="feature-muted">${escapeAtharText(m.specialty||'عضو مجتمع')}</span></div><p class="feature-muted">${escapeAtharText(m.bio||'')}</p>${m.user_id!==atharCurrentSession.user.id?`<button class="feature-button primary" onclick="startDirectConversation('${m.user_id}')">إرسال رسالة</button>`:'<span class="feature-muted">هذا ملفك الشخصي</span>'}</article>`).join(''):'<div class="feature-empty">لا يوجد أعضاء بملفات عامة بعد.</div>'}
+async function saveCommunityProfile(e){e.preventDefault();const row={user_id:atharCurrentSession.user.id,display_name:document.getElementById('publicDisplayName').value.trim(),specialty:document.getElementById('publicSpecialty').value.trim(),bio:document.getElementById('publicBio').value.trim(),updated_at:new Date().toISOString()};const {error}=await atharSupabase.from('community_public_profiles').upsert(row,{onConflict:'user_id'});if(error)notify('تعذر حفظ الملف: '+error.message);else{notify('تم حفظ ملفك العام');loadCommunityMembers()}}
+function renderGroups(){return `<div class="page-view">${pageHeader('مجموعات العمل','أنشئ مجموعة أو انضم إلى مجموعة متاحة.')}<section class="card"><form class="feature-form" onsubmit="createCommunityGroup(event)"><input id="newGroupName" maxlength="80" required placeholder="اسم المجموعة"><textarea id="newGroupDescription" maxlength="500" placeholder="وصف المجموعة"></textarea><button class="feature-button primary" type="submit">إنشاء مجموعة</button></form></section><section id="communityGroups" class="feature-list" style="margin-top:13px"><div class="feature-empty">جارٍ تحميل المجموعات...</div></section><section id="activeGroupPanel"></section></div>`}
+async function loadCommunityGroups(){const box=document.getElementById('communityGroups');if(!box)return;const {data,error}=await atharSupabase.from('community_groups').select('id,name,description,created_by,created_at').order('created_at',{ascending:false});if(error){box.innerHTML=`<div class="feature-empty">تعذر تحميل المجموعات: ${escapeAtharText(error.message)}</div>`;return}const {data:joined}=await atharSupabase.from('community_group_members').select('group_id').eq('user_id',atharCurrentSession.user.id);const mine=new Set((joined||[]).map(x=>x.group_id));box.innerHTML=data?.length?data.map(g=>`<article class="feature-item"><strong>${escapeAtharText(g.name)}</strong><p class="feature-muted">${escapeAtharText(g.description||'')}</p><button class="feature-button primary" onclick="${mine.has(g.id)?`openCommunityGroup('${g.id}')`:`joinCommunityGroup('${g.id}')`}">${mine.has(g.id)?'فتح المجموعة':'انضمام للمجموعة'}</button></article>`).join(''):'<div class="feature-empty">لا توجد مجموعات بعد. أنشئ أول مجموعة.</div>'}
+async function createCommunityGroup(e){e.preventDefault();const name=document.getElementById('newGroupName').value.trim(),description=document.getElementById('newGroupDescription').value.trim();const {data,error}=await atharSupabase.rpc('community_create_group',{group_name:name,group_description:description});if(error){notify('تعذر إنشاء المجموعة: '+error.message);return}notify('تم إنشاء المجموعة');loadCommunityGroups();openCommunityGroup(data)}
+async function joinCommunityGroup(id){const {error}=await atharSupabase.from('community_group_members').insert({group_id:id,user_id:atharCurrentSession.user.id});if(error&&error.code!=='23505'){notify('تعذر الانضمام: '+error.message);return}loadCommunityGroups();openCommunityGroup(id)}
+async function openCommunityGroup(id){atharActiveGroup=id;const panel=document.getElementById('activeGroupPanel');if(!panel)return;panel.innerHTML=`<section class="card" style="margin-top:14px"><h3>محادثة المجموعة</h3><div id="groupChat" class="feature-chat"></div><form class="feature-row" onsubmit="sendGroupMessage(event)" style="margin-top:9px"><input id="groupMessageText" class="feature-grow" maxlength="5000" required placeholder="اكتب رسالة للمجموعة" style="padding:10px;background:#071a28;color:white;border:1px solid var(--line);border-radius:9px"><button class="feature-button primary">إرسال</button></form></section>`;loadGroupMessages()}
+async function loadGroupMessages(){const box=document.getElementById('groupChat');if(!box||!atharActiveGroup)return;const {data,error}=await atharSupabase.from('community_messages').select('id,sender_id,content,created_at').eq('group_id',atharActiveGroup).order('created_at').limit(100);if(error){box.textContent='تعذر تحميل الرسائل: '+error.message;return}box.innerHTML=(data||[]).map(m=>`<div class="feature-bubble ${m.sender_id===atharCurrentSession.user.id?'mine':''}"><div>${escapeAtharText(m.content)}</div><small class="feature-muted">${new Date(m.created_at).toLocaleTimeString('ar-EG')}</small></div>`).join('')||'<div class="feature-empty">ابدأ المحادثة برسالة للمجموعة.</div>';box.scrollTop=box.scrollHeight}
+async function sendGroupMessage(e){e.preventDefault();const f=document.getElementById('groupMessageText'),content=f.value.trim();if(!content)return;const {error}=await atharSupabase.from('community_messages').insert({group_id:atharActiveGroup,sender_id:atharCurrentSession.user.id,content});if(error){notify('تعذر إرسال الرسالة: '+error.message);return}f.value='';loadGroupMessages()}
+function renderMessages(){return `<div class="page-view">${pageHeader('الرسائل الخاصة','محادثاتك الخاصة مع أعضاء مجتمع أثر.')}<section class="card"><p class="feature-muted">لبدء محادثة جديدة، افتح دليل الأعضاء واختر «إرسال رسالة».</p><div id="communityConversations" class="feature-list"></div><div id="directChatPanel"></div></section></div>`}
+async function loadCommunityConversations(){const box=document.getElementById('communityConversations');if(!box)return;const {data:members,error}=await atharSupabase.from('community_conversation_members').select('conversation_id,user_id').eq('user_id',atharCurrentSession.user.id);if(error){box.textContent='تعذر تحميل المحادثات: '+error.message;return}const ids=(members||[]).map(x=>x.conversation_id);if(!ids.length){box.innerHTML='<div class="feature-empty">لا توجد محادثات بعد. ابدأ من دليل الأعضاء.</div>';return}const {data:all}=await atharSupabase.from('community_conversation_members').select('conversation_id,user_id').in('conversation_id',ids);const other=(all||[]).filter(x=>x.user_id!==atharCurrentSession.user.id);const {data:profiles}=await atharSupabase.from('community_public_profiles').select('user_id,display_name').in('user_id',other.map(x=>x.user_id));const names={};(profiles||[]).forEach(x=>names[x.user_id]=x.display_name);box.innerHTML=other.map(x=>`<button class="feature-button" style="text-align:right" onclick="openDirectConversation('${x.conversation_id}','${x.user_id}')">${escapeAtharText(names[x.user_id]||'عضو أثر')} · فتح المحادثة</button>`).join('')||'<div class="feature-empty">لا توجد محادثات بعد.</div>'}
+async function startDirectConversation(userId){const {data,error}=await atharSupabase.rpc('community_create_direct_conversation',{target_user:userId});if(error){notify('تعذر بدء المحادثة: '+error.message);return}selectByName('الرسائل');setTimeout(()=>openDirectConversation(data,userId),100)}
+async function openDirectConversation(conversationId,otherUserId){atharActiveConversation=conversationId;const panel=document.getElementById('directChatPanel');if(!panel)return;const {data:p}=await atharSupabase.from('community_public_profiles').select('display_name').eq('user_id',otherUserId).maybeSingle();panel.innerHTML=`<section style="margin-top:14px"><h3>${escapeAtharText(p?.display_name||'محادثة خاصة')}</h3><div id="directChat" class="feature-chat"></div><form class="feature-row" onsubmit="sendDirectMessage(event)" style="margin-top:9px"><input id="directMessageText" class="feature-grow" maxlength="5000" required placeholder="اكتب رسالتك" style="padding:10px;background:#071a28;color:white;border:1px solid var(--line);border-radius:9px"><button class="feature-button primary">إرسال</button></form></section>`;loadDirectMessages()}
+async function loadDirectMessages(){const box=document.getElementById('directChat');if(!box||!atharActiveConversation)return;const {data,error}=await atharSupabase.from('community_messages').select('id,sender_id,content,created_at').eq('conversation_id',atharActiveConversation).order('created_at').limit(100);if(error){box.textContent='تعذر تحميل الرسائل: '+error.message;return}box.innerHTML=(data||[]).map(m=>`<div class="feature-bubble ${m.sender_id===atharCurrentSession.user.id?'mine':''}"><div>${escapeAtharText(m.content)}</div><small class="feature-muted">${new Date(m.created_at).toLocaleTimeString('ar-EG')}</small></div>`).join('')||'<div class="feature-empty">ابدأ المحادثة برسالة.</div>';box.scrollTop=box.scrollHeight}
+async function sendDirectMessage(e){e.preventDefault();const f=document.getElementById('directMessageText'),content=f.value.trim();if(!content)return;const {error}=await atharSupabase.from('community_messages').insert({conversation_id:atharActiveConversation,sender_id:atharCurrentSession.user.id,content});if(error){notify('تعذر إرسال الرسالة: '+error.message);return}f.value='';loadDirectMessages()}
+
 function selectByName(name){const el=[...document.querySelectorAll('.nav button')].find(b=>b.textContent.includes(name));if(el)selectNav(el,name)}
-function selectNav(el,name){document.querySelectorAll('.nav button').forEach(b=>b.classList.remove('active'));el.classList.add('active');const main=document.getElementById('appMain');main.innerHTML=name==='الرئيسية'?renderHome():name==='سوق الخدمات'?renderServices():name==='ATHAR AI STUDIO'?renderAI():renderGeneric(name)}
+function selectNav(el,name){
+ document.querySelectorAll('.nav button').forEach(b=>b.classList.remove('active'));if(el)el.classList.add('active');
+ const main=document.getElementById('appMain');
+ if(name==='الرئيسية')main.innerHTML=renderHome();
+ else if(name==='سوق الخدمات')main.innerHTML=renderServices();
+ else if(name==='ATHAR AI STUDIO')main.innerHTML=renderAI();
+ else if(!atharCurrentSession){main.innerHTML=`${pageHeader('تسجيل الدخول مطلوب','سجّل الدخول أولاً لاستخدام خدمات المجتمع.') }<section class="card"><button class="btn primary" onclick="openAuth()">تسجيل الدخول</button></section>`;}
+ else {main.innerHTML=renderGeneric(name); if(name==='المجتمع')loadCommunityPosts(); if(name==='الأعضاء')loadCommunityMembers(); if(name==='المجموعات')loadCommunityGroups(); if(name==='الرسائل')loadCommunityConversations();}
+}
 function demoPost(){const v=document.getElementById('postText').value.trim();if(!v){notify('اكتب فكرة أولاً لمعاينة المنشور');return}notify('تمت معاينة النص محلياً فقط. النشر الفعلي يتطلب حساباً وقاعدة بيانات.')}
 
-// Handle Supabase recovery links and restore an existing login session.
+// Keep the current Supabase session in sync with the UI.
 atharSupabase.auth.onAuthStateChange((event, session) => {
-  atharCurrentSession=session||null;
-  if(event==='PASSWORD_RECOVERY'){
-    atharRecoveryMode=true;
-    renderAtharPasswordRecovery();
-  }else if(event==='SIGNED_OUT'){
-    atharRecoveryMode=false;
-  }
+ atharCurrentSession=session||null;
+ if(event==='PASSWORD_RECOVERY'){renderAtharPasswordRecovery();}
+ if(event==='SIGNED_OUT'){atharActiveConversation=null;atharActiveGroup=null;}
 });
-(async function restoreAtharSession(){
-  try{
-    const {data,error}=await atharSupabase.auth.getSession();
-    if(error)throw error;
-    atharCurrentSession=data.session||null;
-    if(atharCurrentSession && !atharRecoveryMode){
-      const {data:userData,error:userError}=await atharSupabase.auth.getUser();
-      if(!userError && userData?.user) renderAtharSignedIn(userData.user);
-    }
-  }catch(error){
-    console.warn('ATHAR session restore:',error?.message||error);
-  }
-})();
+(async()=>{try{const {data}=await atharSupabase.auth.getSession();atharCurrentSession=data?.session||null;if(atharCurrentSession){const {data:u}=await atharSupabase.auth.getUser();if(u?.user)renderAtharSignedIn(u.user)}}catch(e){console.warn('Session restore failed',e)}})();
 
 // V3 initial view and wordmark letter reveal.
 const wordmark=document.querySelector('.brand b');if(wordmark){const word=wordmark.textContent;wordmark.innerHTML=[...word].map((c,i)=>`<span style="animation-delay:${i*.12}s">${c}</span>`).join('')}
