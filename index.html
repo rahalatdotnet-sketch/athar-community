@@ -230,7 +230,7 @@ header:hover{border-color:#2d7182;box-shadow:0 12px 36px rgba(0,0,0,.18),0 0 24p
   </section>
   <section class="card reveal-on-scroll"><h3 class="section-title">عن المجتمع</h3><p class="small muted">ATHAR COMMUNITY منصة عربية للتواصل المهني وتبادل المعرفة وعرض الخدمات واكتشاف فرص التعاون.</p><span class="tag">بإشراف مكتب ATHAR</span></section>
 </div>
-<div class="footer">© 2026 ATHAR COMMUNITY · جميع الحقوق محفوظة · النسخة التجريبية الثالثة V3</div>
+<div class="footer">© 2026 ATHAR COMMUNITY · جميع الحقوق محفوظة · نسخة ATHAR COMMUNITY التجريبية</div>
 </div>
 <a class="whatsapp-fab" href="https://wa.me/201032741646?text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D9%8B%20%D9%85%D9%83%D8%AA%D8%A8%20%D8%A3%D8%AB%D8%B1%D8%8C%20%D8%A3%D9%88%D8%AF%20%D8%A7%D9%84%D8%A7%D8%B3%D8%AA%D9%81%D8%B3%D8%A7%D8%B1%20%D8%B9%D9%86%20%D8%AE%D8%AF%D9%85%D8%A7%D8%AA%D9%83%D9%85." target="_blank" rel="noopener noreferrer" aria-label="تواصل مع مكتب أثر عبر واتساب"><span class="wa-icon">◉</span><span>تواصل مع أثر</span></a>
 <div class="toast" id="toast"></div>
@@ -238,8 +238,10 @@ header:hover{border-color:#2d7182;box-shadow:0 12px 36px rgba(0,0,0,.18),0 0 24p
 <script>
 const ATHAR_SUPABASE_URL = "https://oonjnydwrcuyuufpzfol.supabase.co";
 const ATHAR_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_Q8H1AToeWgZnApFe4e8sdQ_vH2_weWx";
+const ATHAR_SITE_URL = "https://rahalatdotnet-sketch.github.io/athar-community/";
 const atharSupabase = window.supabase.createClient(ATHAR_SUPABASE_URL, ATHAR_SUPABASE_PUBLISHABLE_KEY);
 let atharCurrentSession = null;
+let atharRecoveryMode = false;
 let atharPendingFactorId = null;
 function notify(message){const t=document.getElementById('toast');t.textContent=message;t.classList.add('show');clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>t.classList.remove('show'),2800)}
 
@@ -291,11 +293,38 @@ async function handleAtharPasswordReset(){
   const email=document.getElementById('loginEmail')?.value.trim();
   if(!email){notify('اكتب بريدك الإلكتروني أولاً');document.getElementById('loginEmail')?.focus();return}
   try{
-    const {error}=await atharSupabase.auth.resetPasswordForEmail(email,{redirectTo:'http://localhost:3000'});
+    const {error}=await atharSupabase.auth.resetPasswordForEmail(email,{redirectTo:ATHAR_SITE_URL});
     if(error) throw error;
     notify('إذا كان البريد مسجلاً، فستصلك رسالة لاستعادة كلمة المرور.');
   }catch(error){notify(error?.message||'تعذّر إرسال رسالة الاستعادة.')}
 }
+function renderAtharPasswordRecovery(){
+  const main=document.getElementById('appMain');
+  if(!main)return;
+  main.innerHTML=`<div class="page-view">${pageHeader('تعيين كلمة مرور جديدة','أدخل كلمة مرور جديدة لحسابك في مجتمع أثر.')}<section class="auth-wrap"><form onsubmit="handleAtharUpdatePassword(event)"><label for="newAtharPassword">كلمة المرور الجديدة</label><input id="newAtharPassword" type="password" minlength="8" autocomplete="new-password" required placeholder="8 أحرف على الأقل"><label for="confirmAtharPassword">تأكيد كلمة المرور</label><input id="confirmAtharPassword" type="password" minlength="8" autocomplete="new-password" required placeholder="أعد كتابة كلمة المرور"><button class="btn primary" style="width:100%" type="submit">حفظ كلمة المرور</button></form><div id="atharRecoveryStatus" class="small muted" style="margin-top:12px" role="status"></div></section></div>`;
+}
+async function handleAtharUpdatePassword(event){
+  event.preventDefault();
+  const password=document.getElementById('newAtharPassword')?.value||'';
+  const confirm=document.getElementById('confirmAtharPassword')?.value||'';
+  const status=document.getElementById('atharRecoveryStatus');
+  if(password.length<8){if(status)status.textContent='استخدم 8 أحرف على الأقل.';return}
+  if(password!==confirm){if(status)status.textContent='كلمتا المرور غير متطابقتين.';return}
+  const submit=event.currentTarget.querySelector('button[type="submit"]');
+  if(submit){submit.disabled=true;submit.textContent='جارٍ الحفظ...'}
+  try{
+    const {error}=await atharSupabase.auth.updateUser({password});
+    if(error)throw error;
+    atharRecoveryMode=false;
+    if(status)status.textContent='تم تحديث كلمة المرور. يمكنك الآن الدخول إلى حسابك.';
+    notify('تم تحديث كلمة المرور بنجاح');
+    setTimeout(()=>openAuth(),1200);
+  }catch(error){
+    if(status)status.textContent='تعذر تحديث كلمة المرور: '+(error?.message||'خطأ غير معروف');
+    if(submit){submit.disabled=false;submit.textContent='حفظ كلمة المرور'}
+  }
+}
+
 function renderAtharSignedIn(user){
   const main=document.getElementById('appMain');
   if(!main)return;
@@ -469,6 +498,30 @@ async function invokeAtharAI(){const prompt=document.getElementById('aiPrompt')?
 function selectByName(name){const el=[...document.querySelectorAll('.nav button')].find(b=>b.textContent.includes(name));if(el)selectNav(el,name)}
 function selectNav(el,name){document.querySelectorAll('.nav button').forEach(b=>b.classList.remove('active'));el.classList.add('active');const main=document.getElementById('appMain');main.innerHTML=name==='الرئيسية'?renderHome():name==='سوق الخدمات'?renderServices():name==='ATHAR AI STUDIO'?renderAI():renderGeneric(name)}
 function demoPost(){const v=document.getElementById('postText').value.trim();if(!v){notify('اكتب فكرة أولاً لمعاينة المنشور');return}notify('تمت معاينة النص محلياً فقط. النشر الفعلي يتطلب حساباً وقاعدة بيانات.')}
+
+// Handle Supabase recovery links and restore an existing login session.
+atharSupabase.auth.onAuthStateChange((event, session) => {
+  atharCurrentSession=session||null;
+  if(event==='PASSWORD_RECOVERY'){
+    atharRecoveryMode=true;
+    renderAtharPasswordRecovery();
+  }else if(event==='SIGNED_OUT'){
+    atharRecoveryMode=false;
+  }
+});
+(async function restoreAtharSession(){
+  try{
+    const {data,error}=await atharSupabase.auth.getSession();
+    if(error)throw error;
+    atharCurrentSession=data.session||null;
+    if(atharCurrentSession && !atharRecoveryMode){
+      const {data:userData,error:userError}=await atharSupabase.auth.getUser();
+      if(!userError && userData?.user) renderAtharSignedIn(userData.user);
+    }
+  }catch(error){
+    console.warn('ATHAR session restore:',error?.message||error);
+  }
+})();
 
 // V3 initial view and wordmark letter reveal.
 const wordmark=document.querySelector('.brand b');if(wordmark){const word=wordmark.textContent;wordmark.innerHTML=[...word].map((c,i)=>`<span style="animation-delay:${i*.12}s">${c}</span>`).join('')}
