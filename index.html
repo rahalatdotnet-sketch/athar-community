@@ -279,6 +279,7 @@ async function handleAtharLogin(event){
       throw new Error(msg);
     }
     atharCurrentSession=data.session;
+    await ensureAtharCommunityProfile(data.user);
     const {data:aalData,error:aalError}=await atharSupabase.auth.mfa.getAuthenticatorAssuranceLevel();
     if(aalError) throw aalError;
     if(aalData?.nextLevel==='aal2' && aalData?.currentLevel!=='aal2'){
@@ -294,6 +295,46 @@ async function handleAtharLogin(event){
     if(submit){submit.disabled=false;submit.textContent='تسجيل الدخول'}
   }
 }
+
+function renderAtharSignup(){
+ const main=document.getElementById('appMain');if(!main)return;
+ main.innerHTML=`<div class="page-view">${pageHeader('إنشاء حساب جديد','انضم إلى مجتمع أثر باستخدام بريدك الإلكتروني.')}<section class="auth-wrap"><form onsubmit="handleAtharSignup(event)"><label for="signupName">الاسم الظاهر</label><input id="signupName" maxlength="80" required autocomplete="name" placeholder="اسمك داخل المجتمع"><label for="signupEmail">البريد الإلكتروني</label><input id="signupEmail" type="email" required autocomplete="email" placeholder="name@example.com"><label for="signupPassword">كلمة المرور</label><input id="signupPassword" type="password" minlength="8" required autocomplete="new-password" placeholder="8 أحرف على الأقل"><label for="signupPasswordConfirm">تأكيد كلمة المرور</label><input id="signupPasswordConfirm" type="password" minlength="8" required autocomplete="new-password" placeholder="أعد كتابة كلمة المرور"><button class="btn primary" style="width:100%;margin-top:12px" type="submit">إنشاء الحساب</button></form><div id="atharSignupStatus" role="status" aria-live="polite" class="small muted" style="margin-top:12px;white-space:pre-wrap"></div><div style="text-align:center;margin-top:14px"><button class="feature-button" type="button" onclick="openAuth()">العودة إلى تسجيل الدخول</button></div><p class="small muted" style="margin-top:14px">سيُطلب منك تأكيد بريدك الإلكتروني إذا كان تأكيد البريد مفعّلاً في Supabase.</p></section></div>`;
+}
+async function handleAtharSignup(event){
+ event.preventDefault();
+ const name=document.getElementById('signupName')?.value.trim()||'';
+ const email=document.getElementById('signupEmail')?.value.trim()||'';
+ const password=document.getElementById('signupPassword')?.value||'';
+ const confirm=document.getElementById('signupPasswordConfirm')?.value||'';
+ const status=document.getElementById('atharSignupStatus');
+ const submit=event.currentTarget.querySelector('button[type="submit"]');
+ if(name.length<2){if(status)status.textContent='اكتب اسماً مكوّناً من حرفين على الأقل.';return}
+ if(password.length<8){if(status)status.textContent='كلمة المرور يجب ألا تقل عن 8 أحرف.';return}
+ if(password!==confirm){if(status)status.textContent='كلمتا المرور غير متطابقتين.';return}
+ if(submit){submit.disabled=true;submit.textContent='جارٍ إنشاء الحساب...'}
+ try{
+  const {data,error}=await atharSupabase.auth.signUp({email,password,options:{emailRedirectTo:ATHAR_SITE_URL,data:{display_name:name}}});
+  if(error)throw error;
+  if(data?.session){
+   atharCurrentSession=data.session;
+   await ensureAtharCommunityProfile(data.user,name);
+   if(status)status.textContent='تم إنشاء الحساب وتسجيل الدخول بنجاح.';
+   renderAtharSignedIn(data.user);
+  }else{
+   if(status)status.textContent='تم إرسال طلب إنشاء الحساب. افتح رسالة التأكيد في بريدك الإلكتروني، ثم ارجع إلى الموقع وسجّل الدخول.';
+   notify('تحقق من بريدك الإلكتروني لتأكيد الحساب');
+  }
+ }catch(error){
+  if(status)status.textContent='تعذر إنشاء الحساب: '+(error?.message||'خطأ غير معروف');
+ }finally{if(submit){submit.disabled=false;submit.textContent='إنشاء الحساب'}}
+}
+async function ensureAtharCommunityProfile(user,displayName){
+ if(!user?.id)return;
+ const fallback=(displayName||user.user_metadata?.display_name||user.email?.split('@')[0]||'عضو أثر').slice(0,80);
+ const {data,error}=await atharSupabase.from('community_public_profiles').upsert({user_id:user.id,display_name:fallback},{onConflict:'user_id',ignoreDuplicates:true});
+ if(error)console.warn('Community profile initialization:',error.message);
+}
+
 async function handleAtharPasswordReset(){
   const email=document.getElementById('loginEmail')?.value.trim();
   if(!email){notify('اكتب بريدك الإلكتروني أولاً');document.getElementById('loginEmail')?.focus();return}
@@ -320,7 +361,7 @@ async function handleAtharUpdatePassword(event){
 function renderAtharSignedIn(user){
   const main=document.getElementById('appMain');
   if(!main)return;
-  main.innerHTML=`<div class="page-view">${pageHeader('مرحباً بك في مجتمع أثر','تم تسجيل الدخول إلى حسابك بنجاح.') }<section class="card"><h3 class="section-title">حسابك</h3><p id="atharUserEmail" class="muted small"></p><div id="atharMfaPanel" class="mfa-panel"><p class="small muted">جارٍ فحص إعداد المصادقة الثنائية...</p></div><button class="btn" type="button" onclick="handleAtharSignOut()">تسجيل الخروج</button></section></div>`;
+  main.innerHTML=`<div class="page-view">${pageHeader('مرحباً بك في مجتمع أثر','تم تسجيل الدخول إلى حسابك بنجاح.') }<section class="card"><h3 class="section-title">حسابك</h3><p id="atharUserEmail" class="muted small"></p><button class="feature-button primary" type="button" onclick="selectByName('الأعضاء')">إعداد ملفي الشخصي وصورتي</button><div id="atharMfaPanel" class="mfa-panel"><p class="small muted">جارٍ فحص إعداد المصادقة الثنائية...</p></div><button class="btn" type="button" onclick="handleAtharSignOut()">تسجيل الخروج</button></section></div>`;
   const emailNode=document.getElementById('atharUserEmail');
   if(emailNode)emailNode.textContent=user?.email||'';
   loadAtharMfaSettings();
@@ -480,7 +521,7 @@ function runSiteSearch(){
 
 function renderAI(){return `<div class="page-view">${pageHeader('ATHAR AI STUDIO','مساحة ذكية لمساعدة أعضاء المجتمع في إنجاز المهام الإبداعية والعملية.')}<section class="ai-shell"><span class="ai-badge">✧ مساعد أثر الذكي · AI WORKSPACE</span><h2 style="margin:12px 0 5px">ما المهمة التي تريد إنجازها؟</h2><p class="muted small">اختر مجالاً، اكتب طلبك، وسيتم إرسال المهمة إلى محرك الذكاء الاصطناعي بعد ربط الخدمة.</p><div class="ai-tools" id="aiTools"><button class="selected" onclick="chooseAITool(this,'كتابة المحتوى')">✍️ كتابة المحتوى</button><button onclick="chooseAITool(this,'التسويق والإعلانات')">📣 التسويق والإعلانات</button><button onclick="chooseAITool(this,'البرمجة')">💻 البرمجة</button><button onclick="chooseAITool(this,'الأفكار والتخطيط')">💡 الأفكار والتخطيط</button><button onclick="chooseAITool(this,'المساعدة المكتبية')">🗂️ المساعدة المكتبية</button></div><textarea id="aiPrompt" class="ai-input" placeholder="اكتب طلبك بالتفصيل... مثال: اكتب منشوراً إعلانياً لخدمة جديدة من خدمات أثر."></textarea><div class="composer-actions"><span class="small muted">لا تضع كلمات مرور أو بيانات شخصية حساسة في الطلب.</span><button class="btn primary" onclick="invokeAtharAI()">إرسال إلى AI ✧</button></div><div id="aiOutput" class="ai-output">ستظهر نتيجة المساعد هنا بعد تهيئة اتصال الخادم.</div></section><section class="card" style="margin-top:14px"><h3 class="section-title">كيف يعمل المساعد؟</h3><p class="small muted">واجهة ATHAR AI STUDIO جاهزة. سيتم تمرير الطلب إلى خادم آمن، ثم إلى مزود الذكاء الاصطناعي، وإرجاع النتيجة دون كشف مفتاح API داخل المتصفح.</p></section></div>`}
 
-function renderAuth(){return `<div class="page-view">${pageHeader('تسجيل الدخول إلى مجتمع أثر','ادخل إلى حسابك لمتابعة مجتمعك وخدماتك وفرصك.')}<section class="auth-wrap"><div style="text-align:center;margin-bottom:16px"><div class="mark" style="margin:auto">أ</div><h2 style="margin:10px 0 2px">مرحباً بعودتك</h2><p class="small muted">سجّل الدخول بأمان إلى ATHAR COMMUNITY</p></div><form onsubmit="handleAtharLogin(event)"><label for="loginEmail">البريد الإلكتروني</label><input id="loginEmail" type="email" autocomplete="username" required placeholder="name@example.com"><label for="loginPassword">كلمة المرور</label><input id="loginPassword" type="password" autocomplete="current-password" required minlength="8" placeholder="أدخل كلمة المرور"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin:4px 0 14px"><button type="button" class="iconbtn" onclick="handleAtharPasswordReset()">نسيت كلمة المرور؟</button><span class="small muted">حماية الحساب مفعّلة عند الربط</span></div><button class="btn primary" style="width:100%" type="submit">تسجيل الدخول</button></form><div id="atharAuthStatus" role="status" aria-live="polite" style="display:none;margin-top:12px;padding:10px 12px;border:1px solid #2b7181;border-radius:10px;background:#0b2636;color:#eaf7fb;font-size:12px;white-space:pre-wrap"></div><p class="small muted" style="text-align:center;margin:15px 0 0">التسجيل متاح بالدعوة فقط من إدارة ATHAR.</p><div class="small muted" style="text-align:center;margin-top:14px">🛡️ تتم المصادقة عبر Supabase Auth ولا تُحفظ كلمة المرور في ملف الموقع.</div></section></div>`}
+function renderAuth(){return `<div class="page-view">${pageHeader('تسجيل الدخول إلى مجتمع أثر','ادخل إلى حسابك لمتابعة مجتمعك وخدماتك وفرصك.')}<section class="auth-wrap"><div style="text-align:center;margin-bottom:16px"><div class="mark" style="margin:auto">أ</div><h2 style="margin:10px 0 2px">مرحباً بعودتك</h2><p class="small muted">سجّل الدخول بأمان إلى ATHAR COMMUNITY</p></div><form onsubmit="handleAtharLogin(event)"><label for="loginEmail">البريد الإلكتروني</label><input id="loginEmail" type="email" autocomplete="username" required placeholder="name@example.com"><label for="loginPassword">كلمة المرور</label><input id="loginPassword" type="password" autocomplete="current-password" required minlength="8" placeholder="أدخل كلمة المرور"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin:4px 0 14px"><button type="button" class="iconbtn" onclick="handleAtharPasswordReset()">نسيت كلمة المرور؟</button><span class="small muted">حماية الحساب مفعّلة عند الربط</span></div><button class="btn primary" style="width:100%" type="submit">تسجيل الدخول</button></form><div id="atharAuthStatus" role="status" aria-live="polite" style="display:none;margin-top:12px;padding:10px 12px;border:1px solid #2b7181;border-radius:10px;background:#0b2636;color:#eaf7fb;font-size:12px;white-space:pre-wrap"></div><div style="text-align:center;margin-top:15px"><span class="small muted">ليس لديك حساب؟</span> <button type="button" class="feature-button" onclick="renderAtharSignup()">إنشاء حساب جديد</button></div><div class="small muted" style="text-align:center;margin-top:14px">🛡️ تتم المصادقة عبر Supabase Auth ولا تُحفظ كلمة المرور في ملف الموقع.</div></section></div>`}
 function openAuth(){document.querySelectorAll('.nav button').forEach(b=>b.classList.remove('active'));document.getElementById('appMain').innerHTML=renderAuth()}
 
 function renderGeneric(name){
@@ -509,9 +550,55 @@ async function createCommunityPost(e){e.preventDefault();if(!requireCommunityUse
 async function deleteCommunityPost(id){if(!confirm('هل تريد حذف المنشور؟'))return;const {error}=await atharSupabase.from('community_posts').delete().eq('id',id);if(error)notify('تعذر الحذف: '+error.message);else loadCommunityPosts()}
 async function showPostComments(id){const box=document.getElementById('comments-'+id);if(!box)return;box.innerHTML='<div class="feature-muted">جارٍ تحميل التعليقات...</div>';const {data,error}=await atharSupabase.from('community_comments').select('id,author_id,content,created_at').eq('post_id',id).order('created_at');if(error){box.textContent=error.message;return}let html=(data||[]).map(c=>`<div class="feature-item" style="margin-top:7px"><strong class="small">${c.author_id===atharCurrentSession.user.id?'أنت':'عضو أثر'}</strong><p class="small">${escapeAtharText(c.content)}</p></div>`).join('');box.innerHTML=html+`<form class="feature-form" onsubmit="addPostComment(event,'${id}')"><input id="comment-${id}" maxlength="2000" required placeholder="اكتب تعليقاً..."><button class="feature-button primary" type="submit">إرسال التعليق</button></form>`}
 async function addPostComment(e,id){e.preventDefault();const f=document.getElementById('comment-'+id);const content=f.value.trim();if(!content)return;const {error}=await atharSupabase.from('community_comments').insert({post_id:id,author_id:atharCurrentSession.user.id,content});if(error){notify('تعذر إرسال التعليق: '+error.message);return}showPostComments(id)}
-function renderMembers(){return `<div class="page-view">${pageHeader('أعضاء المجتمع','تعرّف على أعضاء أثر وابدأ محادثة خاصة معهم.')}<section class="card"><form class="feature-form" onsubmit="saveCommunityProfile(event)"><h3 class="section-title">ملفك العام</h3><input id="publicDisplayName" maxlength="80" placeholder="الاسم الذي يظهر للأعضاء" required><input id="publicSpecialty" maxlength="100" placeholder="تخصصك"><textarea id="publicBio" maxlength="500" placeholder="نبذة مختصرة عنك"></textarea><button class="feature-button primary" type="submit">حفظ الملف الشخصي</button></form></section><section id="communityMembers" class="feature-list" style="margin-top:13px"><div class="feature-empty">جارٍ تحميل الأعضاء...</div></section></div>`}
-async function loadCommunityMembers(){const box=document.getElementById('communityMembers');if(!box)return;const {data,error}=await atharSupabase.from('community_public_profiles').select('user_id,display_name,bio,specialty').order('display_name').limit(100);if(error){box.innerHTML=`<div class="feature-empty">تعذر تحميل الأعضاء: ${escapeAtharText(error.message)}</div>`;return}const own=data?.find(x=>x.user_id===atharCurrentSession.user.id);if(own){document.getElementById('publicDisplayName').value=own.display_name||'';document.getElementById('publicSpecialty').value=own.specialty||'';document.getElementById('publicBio').value=own.bio||''}box.innerHTML=data?.length?data.map(m=>`<article class="feature-item"><div class="feature-row"><strong>${escapeAtharText(m.display_name)}</strong><span class="feature-muted">${escapeAtharText(m.specialty||'عضو مجتمع')}</span></div><p class="feature-muted">${escapeAtharText(m.bio||'')}</p>${m.user_id!==atharCurrentSession.user.id?`<button class="feature-button primary" onclick="startDirectConversation('${m.user_id}')">إرسال رسالة</button>`:'<span class="feature-muted">هذا ملفك الشخصي</span>'}</article>`).join(''):'<div class="feature-empty">لا يوجد أعضاء بملفات عامة بعد.</div>'}
-async function saveCommunityProfile(e){e.preventDefault();const row={user_id:atharCurrentSession.user.id,display_name:document.getElementById('publicDisplayName').value.trim(),specialty:document.getElementById('publicSpecialty').value.trim(),bio:document.getElementById('publicBio').value.trim(),updated_at:new Date().toISOString()};const {error}=await atharSupabase.from('community_public_profiles').upsert(row,{onConflict:'user_id'});if(error)notify('تعذر حفظ الملف: '+error.message);else{notify('تم حفظ ملفك العام');loadCommunityMembers()}}
+function renderMembers(){return `<div class="page-view">${pageHeader('أعضاء المجتمع','تعرّف على أعضاء أثر وابدأ محادثة خاصة معهم.')}<section class="card"><form class="feature-form" onsubmit="saveCommunityProfile(event)"><h3 class="section-title">ملفك العام</h3><div class="feature-row" style="align-items:center;margin-bottom:12px"><img id="myAvatarPreview" alt="صورتك الشخصية" src="" style="width:76px;height:76px;border-radius:50%;object-fit:cover;background:#17384b;border:2px solid var(--cyan);display:none"><div><label for="avatarFile" class="small muted">الصورة الشخصية</label><input id="avatarFile" type="file" accept="image/jpeg,image/png,image/webp" onchange="previewAtharAvatar(event)" style="display:block;max-width:100%;margin-top:5px"></div></div><input id="publicDisplayName" maxlength="80" placeholder="الاسم الذي يظهر للأعضاء" required><input id="publicSpecialty" maxlength="100" placeholder="تخصصك"><textarea id="publicBio" maxlength="500" placeholder="نبذة مختصرة عنك"></textarea><button class="feature-button primary" type="submit">حفظ الملف الشخصي</button><p class="feature-muted">الصورة: JPG أو PNG أو WEBP، بحد أقصى 2 ميجابايت.</p></form></section><section id="communityMembers" class="feature-list" style="margin-top:13px"><div class="feature-empty">جارٍ تحميل الأعضاء...</div></section></div>`}
+async function loadCommunityMembers(){
+ const box=document.getElementById('communityMembers');if(!box||!atharCurrentSession?.user)return;
+ const {data,error}=await atharSupabase.from('community_public_profiles').select('user_id,display_name,bio,specialty,avatar_url').order('display_name').limit(100);
+ if(error){box.innerHTML=`<div class="feature-empty">تعذر تحميل الأعضاء: ${escapeAtharText(error.message)}. تأكد من تنفيذ تحديث قاعدة البيانات الخاص بالصور.</div>`;return}
+ const own=data?.find(x=>x.user_id===atharCurrentSession.user.id);
+ if(own){
+  document.getElementById('publicDisplayName').value=own.display_name||'';
+  document.getElementById('publicSpecialty').value=own.specialty||'';
+  document.getElementById('publicBio').value=own.bio||'';
+  const preview=document.getElementById('myAvatarPreview');
+  if(preview&&own.avatar_url){preview.src=own.avatar_url;preview.style.display='block'}
+ }
+ box.innerHTML=data?.length?data.map(m=>`<article class="feature-item"><div class="feature-row" style="align-items:center"><img alt="" src="${m.avatar_url?escapeAtharText(m.avatar_url):''}" style="width:46px;height:46px;border-radius:50%;object-fit:cover;background:#17384b;${m.avatar_url?'':'display:none'}"><div style="flex:1"><strong>${escapeAtharText(m.display_name||'عضو أثر')}</strong><div class="feature-muted">${escapeAtharText(m.specialty||'عضو مجتمع')}</div></div></div><p class="feature-muted">${escapeAtharText(m.bio||'')}</p>${m.user_id!==atharCurrentSession.user.id?`<button class="feature-button primary" onclick="startDirectConversation('${m.user_id}')">إرسال رسالة</button>`:'<span class="feature-muted">هذا ملفك الشخصي</span>'}</article>`).join(''):'<div class="feature-empty">لا يوجد أعضاء بملفات عامة بعد.</div>';
+}
+function previewAtharAvatar(event){
+ const file=event.target.files?.[0],preview=document.getElementById('myAvatarPreview');
+ if(!file||!preview)return;
+ if(!['image/jpeg','image/png','image/webp'].includes(file.type)){notify('نوع الصورة غير مدعوم. استخدم JPG أو PNG أو WEBP.');event.target.value='';return}
+ if(file.size>2*1024*1024){notify('حجم الصورة أكبر من 2 ميجابايت.');event.target.value='';return}
+ preview.src=URL.createObjectURL(file);preview.style.display='block';
+}
+async function uploadAtharAvatar(file){
+ const user=atharCurrentSession?.user;if(!user)throw new Error('سجّل الدخول أولاً.');
+ if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw new Error('نوع الصورة غير مدعوم.');
+ if(file.size>2*1024*1024)throw new Error('حجم الصورة يتجاوز 2 ميجابايت.');
+ const ext=file.type==='image/png'?'png':file.type==='image/webp'?'webp':'jpg';
+ const path=`${user.id}/avatar.${ext}`;
+ const {error}=await atharSupabase.storage.from('avatars').upload(path,file,{upsert:true,contentType:file.type,cacheControl:'3600'});
+ if(error)throw error;
+ const {data}=atharSupabase.storage.from('avatars').getPublicUrl(path);
+ return data.publicUrl;
+}
+async function saveCommunityProfile(e){
+ e.preventDefault();if(!requireCommunityUser())return;
+ const button=e.currentTarget.querySelector('button[type="submit"]');if(button){button.disabled=true;button.textContent='جارٍ الحفظ...'}
+ try{
+  const file=document.getElementById('avatarFile')?.files?.[0];
+  let avatarUrl;
+  if(file)avatarUrl=await uploadAtharAvatar(file);
+  const row={user_id:atharCurrentSession.user.id,display_name:document.getElementById('publicDisplayName').value.trim(),specialty:document.getElementById('publicSpecialty').value.trim(),bio:document.getElementById('publicBio').value.trim(),updated_at:new Date().toISOString()};
+  if(avatarUrl)row.avatar_url=avatarUrl;
+  const {error}=await atharSupabase.from('community_public_profiles').upsert(row,{onConflict:'user_id'});
+  if(error)throw error;
+  notify('تم حفظ ملفك الشخصي'+(avatarUrl?' وصورتك بنجاح':' بنجاح'));
+  loadCommunityMembers();
+ }catch(error){notify('تعذر حفظ الملف: '+(error?.message||'خطأ غير معروف'))}
+ finally{if(button){button.disabled=false;button.textContent='حفظ الملف الشخصي'}}
+}
 function renderGroups(){return `<div class="page-view">${pageHeader('مجموعات العمل','أنشئ مجموعة أو انضم إلى مجموعة متاحة.')}<section class="card"><form class="feature-form" onsubmit="createCommunityGroup(event)"><input id="newGroupName" maxlength="80" required placeholder="اسم المجموعة"><textarea id="newGroupDescription" maxlength="500" placeholder="وصف المجموعة"></textarea><button class="feature-button primary" type="submit">إنشاء مجموعة</button></form></section><section id="communityGroups" class="feature-list" style="margin-top:13px"><div class="feature-empty">جارٍ تحميل المجموعات...</div></section><section id="activeGroupPanel"></section></div>`}
 async function loadCommunityGroups(){const box=document.getElementById('communityGroups');if(!box)return;const {data,error}=await atharSupabase.from('community_groups').select('id,name,description,created_by,created_at').order('created_at',{ascending:false});if(error){box.innerHTML=`<div class="feature-empty">تعذر تحميل المجموعات: ${escapeAtharText(error.message)}</div>`;return}const {data:joined}=await atharSupabase.from('community_group_members').select('group_id').eq('user_id',atharCurrentSession.user.id);const mine=new Set((joined||[]).map(x=>x.group_id));box.innerHTML=data?.length?data.map(g=>`<article class="feature-item"><strong>${escapeAtharText(g.name)}</strong><p class="feature-muted">${escapeAtharText(g.description||'')}</p><button class="feature-button primary" onclick="${mine.has(g.id)?`openCommunityGroup('${g.id}')`:`joinCommunityGroup('${g.id}')`}">${mine.has(g.id)?'فتح المجموعة':'انضمام للمجموعة'}</button></article>`).join(''):'<div class="feature-empty">لا توجد مجموعات بعد. أنشئ أول مجموعة.</div>'}
 async function createCommunityGroup(e){e.preventDefault();const name=document.getElementById('newGroupName').value.trim(),description=document.getElementById('newGroupDescription').value.trim();const {data,error}=await atharSupabase.rpc('community_create_group',{group_name:name,group_description:description});if(error){notify('تعذر إنشاء المجموعة: '+error.message);return}notify('تم إنشاء المجموعة');loadCommunityGroups();openCommunityGroup(data)}
